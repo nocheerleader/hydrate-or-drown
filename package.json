@@ -1,0 +1,30 @@
+{
+  "name": "hydrate-or-drown",
+  "version": "0.1.0",
+  "description": "A Windows reminder that sends a wave across your desktop after an hour without a detected sip.",
+  "license": "MIT",
+  "repository": "github:nocheerleader/hydrate-or-drown",
+  "engines": {
+    "node": ">=24"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "models": "node models.cjs",
+    "prebuild": "npm run models",
+    "build": "node build.cjs",
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test test/hour.mjs test/calibration.cjs",
+    "prepackage": "npm run models",
+    "package": "node build.cjs package",
+    "verify": "node test/release.cjs"
+  },
+  "devDependencies": {
+    "@electron/packager": "20.3.1",
+    "@mediapipe/tasks-vision": "1.4.0",
+    "@types/node": "24.10.1",
+    "electron": "45.8.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3"
+  }
+}

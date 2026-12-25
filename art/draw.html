@@ -1,0 +1,49 @@
+<!doctype html><meta charset="utf-8" /><canvas></canvas>
+<script>
+  const canvas = document.querySelector('canvas')
+  let gl, clock
+  function setup(w, h, frag) {
+    canvas.width = w
+    canvas.height = h
+    gl = canvas.getContext('webgl2', {
+      alpha: true,
+      premultipliedAlpha: false,
+      preserveDrawingBuffer: true,
+      antialias: false,
+    })
+    const program = gl.createProgram()
+    for (const [type, source] of [
+      [
+        gl.VERTEX_SHADER,
+        '#version 300 es\nout vec2 uv;void main(){uv=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(uv*2.-1.,0.,1.);}',
+      ],
+      [gl.FRAGMENT_SHADER, frag],
+    ]) {
+      let sh = gl.createShader(type)
+      gl.shaderSource(sh, source)
+      gl.compileShader(sh)
+      if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(sh))
+      gl.attachShader(program, sh)
+    }
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
+    gl.useProgram(program)
+    clock = gl.getUniformLocation(program, 'sec')
+    let seed = 46178,
+      bytes = new Uint8Array(256 * 256 * 4)
+    for (let i = 0; i < bytes.length; i++)
+      bytes[i] = (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) >>> 24
+    const tex = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  }
+  function draw(t) {
+    gl.uniform1f(clock, t)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gl.finish()
+    if (gl.getError()) throw Error('WebGL error')
+    return canvas.toDataURL()
+  }
+</script>

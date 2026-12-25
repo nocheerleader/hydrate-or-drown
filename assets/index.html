@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; media-src 'self' blob:; img-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'"
+    />
+    <link rel="stylesheet" href="panel.css" />
+    <title>Hydrate or Drown</title>
+  </head>
+  <body>
+    <header>
+      <span id="lamp"></span><span id="camera">Camera off</span
+      ><button id="preview">Preview flood</button>
+    </header>
+    <section id="visual">
+      <div id="banner"></div>
+      <video autoplay muted playsinline hidden></video>
+      <div id="target" hidden></div>
+      <div id="clock" hidden>60:00</div>
+    </section>
+    <main>
+      <div id="heading">
+        <h1 id="title" aria-live="polite">One hour. One wave.</h1>
+        <span id="progress" role="status" hidden></span>
+      </div>
+      <p id="copy">
+        Take a sip to reset the hour. If you forget, a wave fills your screen for three seconds.
+      </p>
+      <div class="buttons">
+        <button id="go" class="primary">Set up my bottle</button><button id="alt" hidden></button>
+      </div>
+      <div id="foot">
+        <span id="note">Video stays on your PC and is never saved.</span
+        ><select id="devices" aria-label="Camera" hidden></select
+        ><button id="forget" hidden>Forget bottle</button>
+      </div>
+      <div role="alert" id="error" hidden></div>
+    </main>
+    <script src="panel.js"></script>
+  </body>
+</html>
