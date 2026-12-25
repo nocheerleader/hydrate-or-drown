@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Hour, HOUR } from '../src/hour.ts'
-import { Gesture, calibrate, unit } from '../src/detection.ts'
+import { Gesture, calibrate, unit, classify } from '../src/detection.ts'
 const water = unit([1, 0.02, 0.08]),
   mug = unit([0.03, 1, 0.2]),
   other = unit([0.01, 0.25, 1]),
@@ -18,6 +18,32 @@ test('a full calibrated sip counts once after release', () => {
   assert.equal(run(cycle(sip)).length, 1)
   assert.equal(run(cycle(sip).slice(0, -2)).length, 0)
   assert.equal(run([...cycle(sip), ...cycle(sip)]).length, 1)
+})
+test('a distinctive bottle colour must be visible even when the rest of the scene matches', () => {
+  function image(features, colour, amount) {
+    const bins = Array(64).fill(0)
+    bins[0] = Math.sqrt(1 - amount)
+    bins[colour] = Math.sqrt(amount)
+    return unit([...unit([...features, ...Array(1021).fill(0)]), ...bins.map((v) => v * 0.41)])
+  }
+  for (const colour of [3, 10, 48]) {
+    const water = image([1, 0, 0], colour, 0.12)
+    const sip = image([0.62, 0, 0.78], colour, 0.18)
+    const hand = image([0.62, 0, 0.78], colour, 0.002)
+    const mug = image([0, 1, 0], 63, 0.1)
+    const p = calibrate([water, water, water], [mug, mug, mug], [sip, hand, sip])
+    assert.equal(classify(hand, p).water, false)
+    assert.equal(classify(sip, p).water, true)
+    assert.equal(classify(image([0.63, 0, 0.78], colour, 0.08), p).water, true)
+  }
+})
+test('a scan of the bottle alone cannot replace a matching sip', () => {
+  const b = [1, 0, 0],
+    m = [0, 1, 0],
+    s = [0.5, 0, Math.sqrt(0.75)]
+  const p = calibrate([b, b, b], [m, m, m], [s, s, s])
+  assert.equal(classify(b, p).water, false)
+  assert.equal(classify(s, p).water, true)
 })
 test('unrelated motion, coffee, brief passes and interrupted sequences are ignored', () => {
   for (const seq of [

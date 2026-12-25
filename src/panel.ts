@@ -92,6 +92,11 @@ function sipPrompt() {
       'Check the bottle',
       'That looked like the mug. Lower it, then try your water bottle again in good light.',
     ]
+  if (eyes.hint === 'bottle')
+    return [
+      'Show the bottle',
+      'I couldn’t match that sip to your bottle. Lower it and try again with more of the bottle visible above your hand.',
+    ]
   if (eyes.hint === 'still')
     return [
       'Try that sip again',

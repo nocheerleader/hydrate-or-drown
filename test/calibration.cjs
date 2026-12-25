@@ -17,6 +17,7 @@ const ctx = {
 }
 vm.runInNewContext(src, ctx)
 const { Eyes } = ctx.module.exports
+const { Hour, HOUR } = require('../src/hour.ts')
 const bottle = [1, 0, 0],
   mug = [0, 1, 0],
   empty = [0, 0, 1]
@@ -65,11 +66,76 @@ function fixture() {
   }
   return { eyes, frame, attempt, now: () => t }
 }
+test('a hand to the face that resembles the sip scene cannot reset the hour', () => {
+  const { eyes, frame } = fixture()
+  // Components represent bottle, mug, hand/face and idle background.
+  const idle = [0, 0, 0, 1],
+    hand = [0, 0, 1, 0]
+  const sip = [0.36, 0, Math.sqrt(1 - 0.36 ** 2), 0]
+  eyes.water = Array(3).fill([1, 0, 0, 0])
+  eyes.mug = Array(3).fill([0, 1, 0, 0])
+  eyes.sips = Array(3).fill(sip)
+  eyes.profile = eyes.finish()
+  eyes.set('live')
+  const clock = new Hour()
+  clock.run(true)
+  clock.elapsed = 30_000
+  let t = 0
+  function show(pose, v) {
+    const status = frame(pose, v)
+    clock.observe((t += 160), status.present, status.drink, status.near)
+  }
+  show(null, idle)
+  for (let i = 0; i < 4; i++) show([22, 16], hand)
+  show(null, idle)
+  show(null, idle)
+  assert.ok(
+    clock.remaining < HOUR - 29_000,
+    'Empty hand reset the timer to ' + clock.remaining / 60000 + ' minutes',
+  )
+  for (let i = 0; i < 20; i++) show(null, idle)
+  for (let i = 0; i < 6; i++) show([98, 58], sip)
+  show(null, idle)
+  show(null, idle)
+  assert.equal(clock.remaining, HOUR)
+})
 test('a long bottle held below the mouth can complete the three sips', () => {
   const { attempt } = fixture()
   let status
   for (let i = 0; i < 3; i++) status = attempt([98, 58])
   assert.equal(status.count, 3, status.count + ' of 3 recognised')
+})
+test('neither automatic nor timed setup can learn an empty hand as a sip', () => {
+  const { eyes, attempt, frame, now } = fixture()
+  // The moved hand differs enough from the idle background to pass the motion check.
+  const hand = [0.2, 0.4, Math.sqrt(0.8)]
+  assert.equal(attempt([24, 14], hand).count, 0)
+  for (let i = 0; i < 10; i++) frame(null)
+  eyes.startCountdown(now())
+  for (let i = 0; i < 21; i++) frame([24, 14], hand)
+  assert.equal(eyes.sips.length, 0)
+  assert.equal(eyes.hint, 'bottle')
+  assert.equal(attempt([98, 58], bottle).count, 1)
+})
+test('an unsupported sip from an older profile cannot approve itself', () => {
+  const { eyes, attempt } = fixture()
+  const hand = [0.36, 0.46, Math.sqrt(1 - 0.36 ** 2 - 0.46 ** 2)]
+  eyes.sips = [bottle, hand, bottle]
+  eyes.profile = eyes.finish()
+  eyes.set('live')
+  assert.equal(attempt([20, 12], hand).drink, false)
+  assert.equal(attempt([95, 37], bottle).drink, true)
+})
+test('a brief bottle match early in a gesture does not count an empty hand held at the face', () => {
+  const { eyes, frame } = fixture()
+  eyes.sips = [bottle, bottle, bottle]
+  eyes.profile = eyes.finish()
+  eyes.set('live')
+  frame(null)
+  for (let i = 0; i < 3; i++) frame([80, 22], bottle)
+  for (let i = 0; i < 2; i++) frame([12, 12], empty)
+  frame(null)
+  assert.equal(frame(null).drink, false)
 })
 test('one missed pose between good frames does not erase a held sip', () => {
   const { frame } = fixture()

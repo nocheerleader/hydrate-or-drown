@@ -5,6 +5,7 @@ import {
   num,
   calibrate,
   classify,
+  bottleVisible,
   best,
   cos,
   type Vector,
@@ -146,10 +147,10 @@ export class Eyes {
   }
   private capture(t: number, v: Vector) {
     const mug = best(v, this.mug),
-      water = best(v, [...this.water, ...this.sips])
+      water = best(v, this.water)
     if (mug > 0.58 && mug > water + 0.04) this.hint = 'mug'
     else if (this.rest && cos(v, this.rest) > 0.94) this.hint = 'still'
-    else if (!this.rest && this.countdown && water < 0.45) this.hint = 'still'
+    else if (!bottleVisible(water, mug)) this.hint = 'bottle'
     else if (this.sips.length < 3) {
       this.sips.push(v)
       this.hint = ''
@@ -261,8 +262,7 @@ export class Eyes {
           const q = classify(vec, this.profile)
           match = q.water ? 'Water bottle' : q.mug ? 'Coffee mug' : 'Uncertain'
           // If the grip is obscured, require two strong matches to sip examples.
-          const minSip = Math.max(0.82, this.profile.threshold)
-          if (!near && q.water && this.profile.sips.filter((s) => cos(vec!, s) >= minSip).length >= 2) {
+          if (!near && q.strongSip) {
             near = true
             far = false
           }
@@ -275,7 +275,7 @@ export class Eyes {
         this.cancelCountdown()
         this.hint = 'lost'
       }
-    } else if (['sips', 'test', 'live'].includes(this.mode)) {
+    } else if (this.mode === 'sips' || (this.profile && ['test', 'live'].includes(this.mode))) {
       const found = this.gesture.step(
         t,
         { near, far, present, v: vec },
