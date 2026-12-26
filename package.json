@@ -1,6 +1,6 @@
 {
   "name": "hydrate-or-drown",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A Windows reminder that sends a wave across your desktop after an hour without a detected sip.",
   "license": "MIT",
   "repository": "github:nocheerleader/hydrate-or-drown",
