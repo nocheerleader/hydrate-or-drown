@@ -28,7 +28,7 @@ You'll need a Windows x64 computer, a webcam, your water bottle and a mug. This 
 
 ## Test it in 30 seconds
 
-Leave the window open until the timer reaches **59:30**. Raise your empty hand to your face for a second and lower it. Try your mug too. The timer should keep counting down through both. Now take a sip of water and lower the bottle. Look for **Sip registered** and a reset to **60:00**. **Preview flood** only tests the wave and sound.
+Leave the window open until the timer reaches **59:30**. Raise your empty hand to your face for a second and lower it. Try your mug too. The timer should keep counting down through both. Now take a sip of water. Look for **Bottle detected** while the bottle is at your lips. When you lower it, **Sip registered** should appear and the timer should reset to **60:00**. **Preview flood** only tests the wave and sound.
 
 Detection depends on your camera angle, lighting and container. The app estimates the gesture. It can't tell what's inside the bottle, whether you swallowed or how much you drank. The one-hour interval is just a reminder.
 

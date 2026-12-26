@@ -137,6 +137,85 @@ test('a brief bottle match early in a gesture does not count an empty hand held 
   frame(null)
   assert.equal(frame(null).drink, false)
 })
+// The two genuine angles share a bottle and a mouth, but have different backgrounds.
+function angles() {
+  const f = fixture()
+  const background = Math.sqrt(1 - 0.6 ** 2 - 0.64 ** 2)
+  const left = [0.6, 0, 0.64, background, 0]
+  const right = [0.6, 0, 0.64, 0, background]
+  const hand = [0, 0, 1, 0, 0],
+    cup = [0, 1, 0, 0, 0],
+    idle = [0, 0, 0, 0, 0]
+  f.eyes.water = Array(3).fill([1, 0, 0, 0, 0])
+  f.eyes.mug = Array(3).fill(cup)
+  f.eyes.sips = [left, hand, right]
+  f.eyes.profile = f.eyes.finish()
+  f.eyes.set('live')
+  const clock = new Hour()
+  clock.run(true)
+  clock.elapsed = 30000
+  let drinks = 0
+  function show(pose, v, count) {
+    for (let i = 0; i < count; i++) {
+      const status = f.frame(pose, v)
+      clock.observe(f.now(), status.present, status.drink, status.near || status.stage === 'held')
+      if (status.drink) drinks++
+    }
+    return drinks
+  }
+  show(null, idle, 4)
+  return { show, left, right, hand, cup, idle, clock }
+}
+test('the bottle can hide the grip for all or part of a calibrated sip', () => {
+  for (const visible of [0, 2, 7]) {
+    const { show, left, right, idle, clock } = angles()
+    assert.equal(show([98, 58], left, visible), 0)
+    assert.equal(show(null, right, 8 - visible), 0)
+    assert.equal(show(null, idle, 2), 1)
+    assert.equal(clock.remaining, HOUR)
+  }
+})
+test('a short hidden-grip sip works across idle sampling offsets', () => {
+  for (const offset of [0, 1, 2]) {
+    const { show, idle, right } = angles()
+    show(null, idle, offset)
+    assert.equal(show(null, right, 5), 0)
+    assert.equal(show(null, idle, 2), 1)
+  }
+})
+test('a skipped camera analysis cannot stand in for a lowered bottle at startup', () => {
+  const { eyes, frame } = fixture()
+  eyes.sips = [bottle, bottle, bottle]
+  eyes.profile = eyes.finish()
+  eyes.set('live')
+  for (let i = 0; i < 10; i++) frame(null, bottle)
+  frame(null)
+  assert.equal(frame(null).drink, false)
+})
+test('a slow lift and a slow release do not dilute a sustained bottle match at the lips', () => {
+  const { show, left, hand, idle, clock } = angles()
+  const grip = [98, 58]
+  show(grip, hand, 6)
+  show(grip, left, 5)
+  assert.equal(show(grip, hand, 3), 0)
+  assert.equal(show(null, idle, 2), 1)
+  assert.equal(clock.remaining, HOUR)
+})
+test('a hidden hand never makes a mug, empty hand or isolated bottle frames into a drink', () => {
+  const { show, right, hand, cup, idle, clock } = angles()
+  for (const pose of [null, [20, 12]]) {
+    for (const other of [hand, cup]) {
+      show(pose, other, 8)
+      assert.equal(show(null, idle, 4), 0)
+    }
+    for (let i = 0; i < 3; i++) {
+      show(pose, right, 1)
+      show(pose, hand, 3)
+    }
+    assert.equal(show(null, idle, 4), 0)
+  }
+  assert.ok(clock.remaining < HOUR - 30000)
+})
 test('one missed pose between good frames does not erase a held sip', () => {
   const { frame } = fixture()
   frame(null)

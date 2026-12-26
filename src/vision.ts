@@ -251,7 +251,12 @@ export class Eyes {
         active = this.gesture.state === 'lifting' || this.gesture.state === 'held'
       // Use the same mouth-centred crop during teaching and monitoring, even with a hidden hand.
       const check =
-        near || active || t - this.lastCheck >= 400 || (this.countdown > 0 && t >= this.countdown)
+        near ||
+        active ||
+        t - this.lastCheck >= (learning ? 400 : 300) ||
+        (this.countdown > 0 && t >= this.countdown)
+      // A skipped idle sample cannot establish that the bottle has been lowered.
+      if (!learning && !check) far = false
       if (check && (learning || (this.profile && this.mode !== 'frame'))) {
         vec = this.vector(mx, my + span * 0.14, Math.min(span * 0.86, h * 0.72, w))
         this.lastCheck = t
@@ -261,8 +266,9 @@ export class Eyes {
         } else if (this.profile) {
           const q = classify(vec, this.profile)
           match = q.water ? 'Water bottle' : q.mug ? 'Coffee mug' : 'Uncertain'
-          // If the grip is obscured, require two strong matches to sip examples.
-          if (!near && q.strongSip) {
+          // Start without a visible grip only with two matching examples.
+          // Once the lift is underway, keep tracking the bottle at the lips.
+          if (!near && (q.strongSip || (active && q.water))) {
             near = true
             far = false
           }

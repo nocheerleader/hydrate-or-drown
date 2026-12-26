@@ -37,6 +37,23 @@ test('a distinctive bottle colour must be visible even when the rest of the scen
     assert.equal(classify(image([0.63, 0, 0.78], colour, 0.08), p).water, true)
   }
 })
+test('two matching sip angles and strong bottle colour resolve a close mug comparison', () => {
+  function sample(shape, blue) {
+    const bins = Array(64).fill(0)
+    bins[0] = Math.sqrt(1 - blue)
+    bins[6] = Math.sqrt(blue)
+    return unit([...unit([...shape, ...Array(1021).fill(0)]), ...bins.map((x) => x * 0.41)])
+  }
+  const bottle = sample([1, 0, 0], 0.12),
+    mug = sample([0, 1, 0], 0)
+  const sip = sample([0.6, 0.38, 0.7], 0.15),
+    other = sample([0.55, 0.4, 0.7], 0.1)
+  const p = calibrate([bottle, bottle, bottle], [mug, mug, mug], [sip, other, sip])
+  const mixed = [0.5, 0.5, 0.7]
+  assert.equal(classify(sample(mixed, 0.08), p).water, true)
+  assert.equal(classify(sample(mixed, 0), p).water, false)
+  assert.equal(classify(sample([0.3, 0.8, 0.4], 0.12), p).water, false)
+})
 test('a scan of the bottle alone cannot replace a matching sip', () => {
   const b = [1, 0, 0],
     m = [0, 1, 0],

@@ -76,12 +76,17 @@ function bottleRule(p: Calibration) {
       distinctive.push(i)
     }
   }
-  function matches(v: Vector, mug: number) {
-    if (!bottleVisible(best(v, p.water), mug, minimum)) return false
+  function matches(v: Vector, mug: number, twoAngles = false) {
+    const bottle = best(v, p.water)
+    const visible = bottleVisible(bottle, mug, minimum)
     // For clear or neutral bottles there may be no reliable colour cue.
-    if (coverage < 0.05) return true
+    if (coverage < 0.05) return visible
     const live = colours(v)
-    return distinctive.reduce((sum, i) => sum + (live[i] ?? 0), 0) >= coverage * 0.25
+    const area = distinctive.reduce((sum, i) => sum + (live[i] ?? 0), 0)
+    if (visible) return area >= coverage * 0.25
+    // In a close comparison, require more colour and two matching sip views.
+    // This exception cannot qualify a weak calibration sample on its own.
+    return twoAngles && bottle >= minimum && bottle >= mug && area >= coverage * 0.4
   }
   // Exclude unsupported examples from older calibrations in memory only.
   const examples = p.sips.filter((v) => matches(v, best(v, p.mug)))
@@ -97,8 +102,11 @@ export function classify(x: Vector, p: Calibration) {
   const m = best(x, p.mug)
   const scores = rule.examples.map((v) => cos(x, v))
   const w = Math.max(-1, ...scores)
-  const water = w >= p.threshold && w - m >= p.margin && rule.matches(x, m)
-  const strongSip = water && scores.filter((s) => s >= Math.max(0.82, p.threshold)).length >= 2
+  // If the hand is hidden, two supported poses must agree. Use the similarity
+  // learned from the person's own sips, which can look different at each angle.
+  const twoAngles = scores.filter((s) => s >= p.threshold).length >= 2
+  const water = w >= p.threshold && w - m >= p.margin && rule.matches(x, m, twoAngles)
+  const strongSip = water && twoAngles
   return { water, strongSip, mug: m >= 0.58 && m > w + 0.025, w, m }
 }
 export type Evidence = { near: boolean; far: boolean; present: boolean; v?: Vector }
@@ -107,7 +115,7 @@ export class Gesture {
   since = 0
   last = 0
   cooldown = 0
-  yes = 0
+  recent: boolean[] = []
   bottleDuringHold = false
   no = 0
   count = 0
@@ -116,7 +124,8 @@ export class Gesture {
   clearAt = -1
   reset() {
     this.state = 'waiting'
-    this.count = this.yes = this.no = 0
+    this.count = this.no = 0
+    this.recent = []
     this.bottleDuringHold = false
     this.sample = []
     this.blocked = false
@@ -148,10 +157,12 @@ export class Gesture {
           if (this.state === 'lifting' && this.count >= 3 && t - this.since >= 430) this.sample = e.v
           if (profile) {
             const q = classify(e.v, profile)
-            if (q.water) {
-              this.yes++
-              if (this.sample.length) this.bottleDuringHold = true
-            }
+            // Look for a sustained match at the lips. How long it took to
+            // raise the bottle and how slowly it is lowered are irrelevant.
+            this.recent.push(q.water)
+            if (this.recent.length > 5) this.recent.shift()
+            if (q.water && this.sample.length && this.recent.filter(Boolean).length >= 3)
+              this.bottleDuringHold = true
             if (q.mug) this.no++
           }
         }
@@ -160,10 +171,7 @@ export class Gesture {
       } else if (e.far) {
         if (this.clearAt < 0) this.clearAt = t
         if (t - this.clearAt < 130) return
-        const ok =
-          this.state === 'held' &&
-          !this.blocked &&
-          (!profile || (this.bottleDuringHold && this.yes >= 3 && this.yes / this.count >= 0.55))
+        const ok = this.state === 'held' && !this.blocked && (!profile || this.bottleDuringHold)
         const sample = this.sample
         this.reset()
         this.state = 'ready'

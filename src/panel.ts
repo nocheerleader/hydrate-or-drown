@@ -36,6 +36,7 @@ let ticket = 0,
   seen = false
 let reason = '',
   drankUntil = -1,
+  bottleUntil = -1,
   lastStep = '',
   erasing = false,
   lastFrame = 0
@@ -63,7 +64,9 @@ function stateLabel() {
         ? 'Waiting for you'
         : performance.now() < drankUntil
           ? 'Sip registered'
-          : 'Camera on'
+          : performance.now() < bottleUntil
+            ? 'Bottle detected'
+            : 'Camera on'
     $('camera').textContent = label
     const tip = label + ' · ' + Math.ceil(remaining / 60) + ' min left'
     if (prevTip !== tip) {
@@ -259,6 +262,7 @@ function register() {
   stateLabel()
 }
 function live() {
+  bottleUntil = -1
   clearSamples()
   eyes.profile = profile!
   eyes.set('live')
@@ -355,6 +359,7 @@ eyes.onStatus = (e) => {
     return
   }
   if (mode !== 'live') return
+  if (e.near && e.match === 'Water bottle') bottleUntil = now + 750
   const due = hour.observe(now, e.present, e.drink, e.near || e.stage === 'held')
   if (e.drink) {
     drankUntil = now + 4500
